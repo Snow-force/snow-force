@@ -1,3 +1,5 @@
+import { BookingProtection } from "@/components/admin/booking-protection";
+import { bookingRisks } from "@/lib/registrations/booking-risk";
 import { scheduleCancellationMail } from "@/lib/registrations/cancellation-mail";
 import { CancellationReviewPanel } from "@/components/admin/cancellation-review-panel";
 import { getCancellationCases } from "@/lib/registrations/cancellation-repository";
@@ -230,6 +232,7 @@ export default async function AdminRegistrationsPage(props: {
     view.selectedRegistrations,
     filters,
   );
+  const risks = await bookingRisks(visibleRegistrations.flatMap(row => row.bookerMemberId ?? row.memberId ?? []));
   const exportQuery = new URLSearchParams();
   if (view.selectedEventSlug) exportQuery.set("event", view.selectedEventSlug);
   if (filters.query) exportQuery.set("q", filters.query);
@@ -464,6 +467,7 @@ export default async function AdminRegistrationsPage(props: {
                         {registration.attendeeEmail ?? ""}
                       </p>
                       <GuestRegistrationControl registration={registration} />
+                      <BookingProtection row={registration} risks={risks} admin={staff.role === "admin"} />
                     </td>
                     <td className="px-4 py-3 text-gray-500">
                       {registrationDisplayEmail(registration)}

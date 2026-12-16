@@ -18,3 +18,8 @@ describe("verified payment feedback", () => {
     expect(screen.getByRole("status")).toHaveTextContent("awaits staff approval");
   });
 });
+
+it("gives members a next step without exposing staff notes", () => {
+  render(<LanguageProvider initialLang="zh"><MemberStatusMessage searchParams={{ registration: "review" }} /></LanguageProvider>);
+  expect(screen.getByRole("alert")).toHaveTextContent("请联系 SnowForce 工作人员核实报名");
+});

@@ -1,4 +1,6 @@
 "use client";
+import { bookingNotice, bookingTerms } from "@/lib/registrations/booking-terms";
+import { BookingNotice } from "./booking-notice";
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useSearchParams } from "next/navigation";
@@ -319,6 +321,7 @@ export function RegistrationForm({ event, memberProfile = null, emailConfirmed =
         const result = await registerForEvent(event.slug, {
           answers: formData,
           consentGiven: input.consentGiven,
+          refundTerms: input.consentGiven ? JSON.stringify(bookingTerms(event, lang)) : undefined,
           lang,
           couponCode,
           registrationKind,
@@ -682,6 +685,7 @@ export function RegistrationForm({ event, memberProfile = null, emailConfirmed =
 
         {(!event.waiverTextEn || registrationKind === "proxy") && (
           <div>
+            <BookingNotice event={event} lang={lang} />
             <label className="flex items-start gap-3">
               <input
                 type="checkbox"
@@ -699,7 +703,7 @@ export function RegistrationForm({ event, memberProfile = null, emailConfirmed =
                 } : {
                   en: "I agree to the event terms and understand that SnowForce will use my contact information for event communications only.",
                   zh: "我同意活动条款，并了解 SnowForce 仅会将我的联系信息用于本次活动沟通。",
-                })}
+                })} {bookingNotice[lang]}
               </span>
             </label>
             {errors.consent && <p className="mt-1 text-xs text-red-500">{errors.consent}</p>}
@@ -757,6 +761,7 @@ export function RegistrationForm({ event, memberProfile = null, emailConfirmed =
                 </p>
               )}
 
+              <BookingNotice event={event} lang={lang} />
               <label className="flex items-start gap-3">
                 <input
                   type="checkbox"
@@ -772,7 +777,7 @@ export function RegistrationForm({ event, memberProfile = null, emailConfirmed =
                   {t({
                     en: "I have read and understood the terms of this Release Agreement.",
                     zh: "我已阅读并理解本免责声明的条款。",
-                  })}
+                  })} {bookingNotice[lang]}
                 </span>
               </label>
               {errors.waiverAccepted && <p className="text-xs text-red-500">{errors.waiverAccepted}</p>}

@@ -1,3 +1,4 @@
+vi.mock("@/lib/registrations/booking-risk", () => ({ bookingError: vi.fn() }));
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 const m = vi.hoisted(() => ({ account: vi.fn(), event: vi.fn(), policy: vi.fn(), invitation: vi.fn(), assignment: vi.fn(), bookings: vi.fn(), existing: vi.fn(), rpc: vi.fn(), single: vi.fn(), cookieGet: vi.fn(), cookieSet: vi.fn(), cookieDelete: vi.fn(), queue: vi.fn(), schedule: vi.fn(), proof: vi.fn(), resolveMember: vi.fn() }));
@@ -18,7 +19,8 @@ const event = { ...seedEvents[0], slug: "v2", status: "published", registrationS
 const participant = { key: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", kind: "proxy", signerEmail: "friend@example.test", answers: { name: "Friend" } };
 const input = { requestKey: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", lang: "en" as const, permission: true, participants: [participant] };
 const token = "c".repeat(64);
-function bookingForm(patch: Partial<typeof input> = {}) { const value = { ...input, ...patch }; const form = new FormData(); form.set("eventSlug", "v2"); form.set("requestKey", value.requestKey); form.set("lang", value.lang); form.set("permission", value.permission ? "on" : ""); form.set("participants", JSON.stringify(value.participants)); return form; }
+import { bookingTerms } from "../booking-terms";
+function bookingForm(patch: Partial<typeof input> = {}) { const value = { ...input, ...patch }; const form = new FormData(); form.set("eventSlug", "v2"); form.set("refundTerms", JSON.stringify(bookingTerms({ ...seedEvents[0], slug: "v2", eventDate: event.eventDate }, "en"))); form.set("requestKey", value.requestKey); form.set("lang", value.lang); form.set("permission", value.permission ? "on" : ""); form.set("participants", JSON.stringify(value.participants)); return form; }
 function tokenForm(code?: string) { const form = new FormData(); form.set("token", token); if (code) form.set("code", code); return form; }
 function signForm() { const form = new FormData(); for (const [key, value] of Object.entries({ token, decision: "accept", typedName: "Friend", signerRole: "attendee", attested: "on" })) form.set(key, value); return form; }
 beforeEach(() => {
@@ -67,7 +69,7 @@ describe("V2 authenticated command boundaries", () => {
   });
   it("takes the payer identity from auth and keeps age/guardian details out of questionnaire answers", async () => {
     expect((await createEventBookingAction(bookingForm())).success).toBe(true);
-    expect(m.rpc).toHaveBeenCalledWith("create_declared_event_booking_v2", expect.objectContaining({ booker_id_input: "booker", contact_email_input: "payer@example.test", participants_input: [expect.objectContaining({ recipientEmail: "friend@example.test", answers: { name: "Friend" } })] }));
+    expect(m.rpc).toHaveBeenCalledWith("create_declared_event_booking_v2", expect.objectContaining({ booker_id_input: "booker", contact_email_input: "payer@example.test", participants_input: [expect.objectContaining({ recipientEmail: "friend@example.test", answers: { name: "Friend", _snowforceRefund: expect.stringContaining("refund-v1") } })] }));
     expect(m.bookings).toHaveBeenCalledWith("booker");
   });
   it("blocks disabled rollout, missing permission, invalid signing email and forged request keys", async () => {
@@ -107,4 +109,14 @@ describe("V2 authenticated command boundaries", () => {
     expect((await manageBookingWaiverAction(form)).success).toBe(false); expect(m.queue).not.toHaveBeenCalled();
     m.single.mockResolvedValue({ data: { booker_member_id: "booker" } }); form.set("operation", "forged"); expect((await manageBookingWaiverAction(form)).success).toBe(false);
   });
+});
+
+it("checks group bookers and rejects missing consent before creating places", async () => {
+  const { bookingError } = await import("../booking-risk");
+  vi.mocked(bookingError).mockResolvedValueOnce("Contact staff");
+  expect(await createEventBookingAction(bookingForm())).toEqual({ success: false, error: "Contact staff" });
+  const form = bookingForm();
+  form.delete("refundTerms");
+  expect((await createEventBookingAction(form)).success).toBe(false);
+  expect(m.rpc).not.toHaveBeenCalled();
 });

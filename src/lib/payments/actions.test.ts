@@ -1,3 +1,4 @@
+vi.mock("@/lib/registrations/booking-risk", () => ({ bookingError: vi.fn() }));
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const actionMocks = vi.hoisted(() => ({
@@ -448,4 +449,16 @@ describe("createCheckoutSessionResult", () => {
     });
     expect(actionMocks.deletePendingRegistration).not.toHaveBeenCalled();
   });
+});
+
+it("checks the authenticated booker before opening or resuming checkout", async () => {
+  const { bookingError } = await import("@/lib/registrations/booking-risk");
+  vi.mocked(bookingError).mockResolvedValueOnce("Contact staff");
+  actionMocks.getCurrentMemberAccount.mockResolvedValue({ profile: { id: MEMBER_ID }, emailConfirmed: true });
+  actionMocks.getPendingRegistrationById.mockClear();
+  const form = new FormData();
+  form.set("pendingRegistrationId", "old-session");
+  expect(await createCheckoutSessionAction(form)).toEqual({ success: false, error: "Contact staff" });
+  expect(bookingError).toHaveBeenCalledWith(MEMBER_ID, "complete");
+  expect(actionMocks.getPendingRegistrationById).not.toHaveBeenCalled();
 });

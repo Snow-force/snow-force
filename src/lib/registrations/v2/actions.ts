@@ -1,4 +1,7 @@
 "use server";
+import { bookingError } from "@/lib/registrations/booking-risk";
+import { acceptance, reloadTerms } from "@/lib/registrations/booking-terms";
+
 
 import { randomInt } from "node:crypto";
 import { cookies, headers } from "next/headers";
@@ -47,6 +50,8 @@ export async function createEventBookingAction(form: FormData) {
   if (!account?.profile || !account.emailConfirmed || !account.user.email) return { success: false as const, error: "Sign in with a verified member account" };
   if (!input.permission || !uuidPattern.test(input.requestKey) || !["en", "zh"].includes(input.lang)) return { success: false as const, error: "Confirm permission and reload an invalid form" };
   try {
+    const restriction = await bookingError(account.profile.id, "submit");
+    if (restriction) return { success: false as const, error: restriction };
     const requestHash = digest(JSON.stringify({ eventSlug, participants: input.participants, lang: input.lang }));
     const existing = await findBookingRequest(account.profile.id, eventSlug, input.requestKey);
     if (existing) {
@@ -57,6 +62,8 @@ export async function createEventBookingAction(form: FormData) {
     const event = await getEvent(eventSlug);
     const policy = await getWaiverPolicy(eventSlug);
     if (!event || !isEventOpen(event) || !policy?.approved || !policy.enableGroupForm || !policy.requireEmailedWaiver) return { success: false as const, error: "Group registration is not available" };
+    const receipt = acceptance(event, input.lang, form.get("refundTerms"));
+    if (!receipt) return { success: false as const, error: reloadTerms };
     const validation = validateDeclaredParticipants(event, input.participants, account.user.email);
     if (!validation.participants) return { success: false as const, error: validation.error ?? "Check each participant’s details" };
     const originalAmount = event.paymentModel === "free" ? 0 : event.paymentModel === "deposit" ? event.depositAmount : event.fullPaymentAmount;
@@ -71,7 +78,7 @@ export async function createEventBookingAction(form: FormData) {
         if ("error" in quote) return { success: false as const, error: quote.error };
         quotedAmount = quote.finalAmount;
       }
-      participants.push({ ...p, quotedAmount, identityFingerprint: digest(`${p.name.normalize("NFKC").toLocaleLowerCase()}|${p.recipientEmail}`) });
+      participants.push({ ...p, answers: { ...p.answers, _snowforceRefund: receipt }, quotedAmount, identityFingerprint: digest(`${p.name.normalize("NFKC").toLocaleLowerCase()}|${p.recipientEmail}`) });
     }
     const { data: bookingId, error } = await createAdminClient().rpc("create_declared_event_booking_v2", { event_slug_input: eventSlug, booker_id_input: account.profile.id,
       contact_email_input: account.user.email, request_key_input: input.requestKey, request_hash_input: requestHash, language_input: input.lang, participants_input: participants });

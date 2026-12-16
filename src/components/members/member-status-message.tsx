@@ -87,6 +87,9 @@ function memberMessage(searchParams: Record<string, string | undefined>): Messag
   if (searchParams.registration === "member-only") {
     return { tone: "error", text: { en: "Event registration is now confirmed from your member home. Please sign in and confirm there.", zh: "请在会员中心完成该活动报名。请先登录后再确认。" } };
   }
+  if (searchParams.registration === "review") {
+    return { tone: "error", text: { en: "Please contact SnowForce for booking assistance.", zh: "请联系 SnowForce 工作人员核实报名。" } };
+  }
   if (searchParams.registration === "unavailable") {
     return { tone: "error", text: { en: "This event is no longer available for registration.", zh: "该活动目前已无法报名。" } };
   }

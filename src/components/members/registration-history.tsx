@@ -27,7 +27,9 @@ function formatDate(value: string) {
 }
 
 function answerSummary(registration: Registration) {
-  const values = Object.values(registration.answers)
+  const values = Object.entries(registration.answers)
+    .filter(([key]) => key !== "_snowforceRefund")
+    .map(([, value]) => value)
     .flatMap((value) => (Array.isArray(value) ? value : [String(value)]))
     .filter(Boolean)
     .slice(0, 3);

@@ -1,3 +1,4 @@
+vi.mock("@/lib/registrations/booking-risk", () => ({ bookingError: vi.fn() }));
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockSignUp = vi.hoisted(() => vi.fn());
@@ -551,6 +552,18 @@ describe("confirmMemberPendingRegistrationAction", () => {
     mockGetMemberProfile.mockResolvedValue(profile);
     return profile;
   }
+
+  it("rechecks restrictions before confirming a previously saved free place", async () => {
+    const { bookingError } = await import("@/lib/registrations/booking-risk");
+    const profile = signedInProfile();
+    mockGetPendingRegistrationsByMember.mockResolvedValue([{ id: "saved", memberId: profile.id, eventSlug: "ride" }]);
+    mockGetRegistrations.mockResolvedValue([]);
+    vi.mocked(bookingError).mockResolvedValueOnce("Contact staff");
+    const form = new FormData();
+    form.set("pendingId", "saved");
+    await expect(confirmMemberPendingRegistrationAction(form)).rejects.toThrow("REDIRECT:/member?registration=review");
+    expect(mockCreateRegistration).not.toHaveBeenCalled();
+  });
 
   it("creates a registration, captures the waiver, and retains a fulfilled pending audit record", async () => {
     const profile = signedInProfile();

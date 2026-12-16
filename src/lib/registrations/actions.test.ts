@@ -1,3 +1,4 @@
+vi.mock("@/lib/registrations/booking-risk", () => ({ bookingError: vi.fn() }));
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Event, MemberProfile, Registration } from "@/lib/types";
 import { defaultMemberEquipment, defaultMemberNotificationPreferences } from "../members/profile-fields";
@@ -187,9 +188,11 @@ const registration: Registration = {
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
 
+import { bookingTerms } from "./booking-terms";
 function validInput() {
   return {
     consentGiven: true,
+    refundTerms: JSON.stringify(bookingTerms(openEvent, "en")),
     lang: "en" as const,
     answers: {
       name: "Rider One",
@@ -236,7 +239,7 @@ describe("registerForEvent member persistence", () => {
     expect(mockCreateOrRefreshPendingRegistration).toHaveBeenCalledWith(expect.objectContaining({
       registrationKind: "proxy", memberId: profile.id, attendeeEmail: null, contactEmail: "rider@example.com",
       participantKey: "11111111-1111-4111-8111-111111111111", typedName: null,
-      answers: { name: "Friend", phone: "555-1111" },
+      answers: { name: "Friend", phone: "555-1111", _snowforceRefund: expect.stringContaining("refund-v1") },
     }));
   });
 
@@ -278,6 +281,7 @@ describe("registerForEvent member persistence", () => {
       eventSlug: "mammoth-weekend",
       memberId: "member-1",
       answers: {
+        _snowforceRefund: expect.stringContaining("refund-v1"),
         name: "Rider One",
         email: "rider@example.com",
         phone: "555-0100",
@@ -492,4 +496,13 @@ describe("registerForEvent member persistence", () => {
     expect(result).toMatchObject({ success: true, pending: true });
     expect(mockCreateRegistration).not.toHaveBeenCalled();
   });
+});
+
+it("rejects a blocked booker or missing terms without creating a hold", async () => {
+  const { bookingError } = await import("./booking-risk");
+  mockGetCurrentMemberAccount.mockResolvedValue({ user: { email: "rider@example.com" }, profile, emailConfirmed: true });
+  vi.mocked(bookingError).mockResolvedValueOnce("Contact staff");
+  expect(await registerForEvent(openEvent.slug, validInput())).toEqual({ success: false, error: "Contact staff" });
+  expect((await registerForEvent(openEvent.slug, { ...validInput(), refundTerms: undefined })).success).toBe(false);
+  expect(mockCreateOrRefreshPendingRegistration).not.toHaveBeenCalled();
 });

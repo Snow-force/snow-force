@@ -1,4 +1,6 @@
 "use server";
+import { bookingError } from "@/lib/registrations/booking-risk";
+
 import "server-only";
 
 import type Stripe from "stripe";
@@ -194,6 +196,8 @@ export async function createCheckoutSessionAction(formData: FormData): Promise<C
   if (!account?.profile) return { success: false, error: "Authentication required" };
   if (!account.emailConfirmed) return { success: false, error: "Verify your email before paying" };
 
+  const restriction = await bookingError(account.profile.id, "complete");
+  if (restriction) return { success: false, error: restriction };
   const recoverablePending = await getPendingRegistrationById(pendingRegistrationId);
   if (recoverablePending?.memberId === account.profile.id) {
     const committed = (await getRegistrations(recoverablePending.eventSlug)).find((row) => row.pendingRegistrationId === recoverablePending.id &&

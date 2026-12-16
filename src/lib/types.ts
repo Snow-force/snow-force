@@ -222,7 +222,7 @@ export interface Registration {
   contactName: string;
   contactPhone: string;
   status: "confirmed" | "cancelled" | "waitlist";
-  attendanceStatus: "unmarked" | "attended" | "no_show";
+  attendanceStatus: "unmarked" | "attended" | "no_show" | "excused";
   attendanceSource: "checkin_qr" | "admin" | null;
   attendanceMarkedAt: string | null;
   finance?: RegistrationFinance;

@@ -1,4 +1,6 @@
 "use server";
+import { bookingError } from "@/lib/registrations/booking-risk";
+
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -499,6 +501,7 @@ export async function confirmMemberPendingRegistrationAction(formData: FormData)
     redirect(`/member?registration=${committed.approvalStatus === "pending" ? "approval-pending" : "confirmed"}`);
   }
 
+  if (await bookingError(profile.id, "complete")) redirect("/member?registration=review");
   const event = await getEvent(pending.eventSlug);
   if (!event || !isEventOpen(event)) {
     redirect("/member?registration=unavailable");

@@ -1,4 +1,6 @@
 "use client";
+import { bookingNotice, bookingTerms } from "@/lib/registrations/booking-terms";
+import { BookingNotice } from "./booking-notice";
 
 import { useRef, useState, useTransition } from "react";
 import { useLanguage } from "@/lib/language";
@@ -29,6 +31,7 @@ export function GroupRegistrationForm({ event, profile }: { event: Event; profil
     startTransition(async () => {
       try {
         const form = new FormData(); form.set("eventSlug", event.slug); form.set("requestKey", requestKey.current ??= crypto.randomUUID()); form.set("participants", JSON.stringify(participants)); form.set("permission", permission ? "on" : ""); form.set("lang", lang);
+        if (permission) form.set("refundTerms", JSON.stringify(bookingTerms(event, lang)));
         const result = await createEventBookingAction(form);
         if (result.success) setBooking(result.booking); else setError(result.error);
       } catch { setError(t({ en: "Could not submit. Your details are retained; retry this same form.", zh: "提交失败，资料已保留，请在此表单重试。" })); }
@@ -55,7 +58,8 @@ export function GroupRegistrationForm({ event, profile }: { event: Event; profil
       <p className="text-sm font-semibold">{t({ en: `${participants.length} places · ${originalAmount ?? 0} ${event.depositCurrency.toUpperCase()} per person · ${participants.length * (originalAmount ?? 0)} ${event.depositCurrency.toUpperCase()} total before individual coupons`, zh: `${participants.length} 个名额 · 每人 ${originalAmount ?? 0} ${event.depositCurrency.toUpperCase()} · 个人优惠前合计 ${participants.length * (originalAmount ?? 0)} ${event.depositCurrency.toUpperCase()}` })}</p>
       {event.requiresApproval && <p role="note" className="text-sm text-amber-900">{t({ en: "Each participant needs staff approval in addition to payment and a valid waiver.", zh: "每人除付款和有效免责外，还需工作人员审批。" })}</p>}
       <p className="text-sm">{t({ en: "Payments are separate. If a payment fails, the other participants’ completed payments remain valid. Unsigned or declined waivers do not trigger an automatic refund.", zh: "每人独立付款；某人付款失败不影响其他人已完成的付款。未签或拒签不会自动触发退款。" })} <a href="/refund-policy" target="_blank" rel="noreferrer" className="underline">{t({ en: "Refund terms", zh: "退款条款" })}</a></p>
-      <label className="flex items-start gap-3 text-sm"><input type="checkbox" required checked={permission} onChange={(e) => setPermission(e.target.checked)} />{t({ en: "I have permission to submit these details. Every adult or legal guardian must sign personally. This does not grant marketing or photo consent.", zh: "我已获授权提交这些资料；成年人或法定监护人须亲自签署。本次提交不代表营销订阅或肖像授权。" })}</label>
+      <BookingNotice event={event} lang={lang} />
+      <label className="flex items-start gap-3 text-sm"><input type="checkbox" required checked={permission} onChange={(e) => setPermission(e.target.checked)} />{t({ en: "I have permission to submit these details. Every adult or legal guardian must sign personally. This does not grant marketing or photo consent.", zh: "我已获授权提交这些资料；成年人或法定监护人须亲自签署。本次提交不代表营销订阅或肖像授权。" })} {bookingNotice[lang]}</label>
     </fieldset>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     <button disabled={pending || !participants.length} className="btn-primary w-full">{t(pending ? { en: "Saving participants…", zh: "正在保存…" } : { en: "Save and continue to individual payments", zh: "保存并分别付款" })}</button>

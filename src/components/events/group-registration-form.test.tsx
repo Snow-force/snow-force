@@ -29,6 +29,7 @@ it("lets a non-attending booker add adult and minor friends with separate questi
   await user.click(screen.getByRole("checkbox", { name: /I have permission/ }));
   await user.click(screen.getByRole("button", { name: "Save and continue to individual payments" }));
   expect(screen.getByRole("button", { name: "Saving participants…" })).toBeDisabled();
+  expect(create.mock.calls[0][0].get("refundTerms")).toContain("no-show");
   const payload = { participants: JSON.parse(create.mock.calls[0][0].get("participants")) }; expect(payload.participants.map((p: { kind: string }) => p.kind)).toEqual(["proxy", "proxy"]);
   expect(payload.participants[1]).toMatchObject({ signerEmail: "parent@example.test", answers: { name: "Child Friend" } });
   expect(payload.participants[1].answers).not.toHaveProperty("dateOfBirth");

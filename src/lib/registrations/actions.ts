@@ -1,4 +1,7 @@
 "use server";
+import { bookingError } from "@/lib/registrations/booking-risk";
+import { acceptance, reloadTerms } from "@/lib/registrations/booking-terms";
+
 
 import { revalidatePath } from "next/cache";
 
@@ -21,6 +24,7 @@ import type { PaymentCurrency, RegistrationAnswers } from "@/lib/types";
 type RegisterInput = {
   answers: RegistrationAnswers;
   consentGiven: boolean;
+  refundTerms?: string;
   lang: "en" | "zh";
   waiverTextEn?: string;
   waiverTextSha?: string;
@@ -79,7 +83,7 @@ export async function registerForEvent(
   const kind = input.registrationKind ?? "self";
   if (input.lang !== "en" && input.lang !== "zh") return { success: false, error: "Invalid language" };
   if (kind !== "self" && kind !== "proxy") return { success: false, error: "Invalid registration kind" };
-  if (!input.consentGiven) {
+  if (input.consentGiven !== true) {
     return { success: false, error: "Consent is required" };
   }
 
@@ -155,6 +159,8 @@ export async function registerForEvent(
     return { success: false, error: "Sign in as a verified SnowForce member before registering for events." };
   }
 
+  const restriction = await bookingError(memberDecision.memberId, "submit");
+  if (restriction) return { success: false, error: restriction };
   const contactName = getStringAnswer(answers, "name");
   const attendeeEmail = normalizeEmail(getStringAnswer(answers, "email"));
   const contactEmail = kind === "proxy"
@@ -214,6 +220,8 @@ export async function registerForEvent(
     };
   }
 
+  const receipt = acceptance(event, input.lang, input.refundTerms);
+  if (!receipt) return { success: false, error: reloadTerms };
   const pending = await createOrRefreshPendingRegistration({
     eventSlug,
     memberId: memberDecision.memberId,
@@ -222,7 +230,7 @@ export async function registerForEvent(
     participantKey: kind === "proxy" ? input.clientRequestKey!.toLowerCase() : "self",
     attendeeEmail: attendeeEmail || null,
     holdExpiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
-    answers,
+    answers: { ...answers, _snowforceRefund: receipt },
     consentGiven: input.consentGiven,
     contactEmail: normalizedContactEmail,
     contactName,
